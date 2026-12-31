@@ -66,6 +66,7 @@ class KantiStreamDeckEngine {
     this._textCap = this._exp.kanti_text_cap();
     this._exp.kanti_init();
     this._proc = null;
+    this._kept = new Map();
   }
 
   say(text, seed = DEFAULT_SEED) {
@@ -110,8 +111,14 @@ class KantiStreamDeckEngine {
     }
   }
 
+  /** Keeps the last sentences, so that a key that is pressed often answers at once. */
   sayWav(text, seed = DEFAULT_SEED) {
-    return encodeWav(this.say(text, seed));
+    const key = seed + " " + text;
+    const wav = this._kept.get(key) || encodeWav(this.say(text, seed));
+    this._kept.delete(key);
+    this._kept.set(key, wav);
+    if (this._kept.size > 64) this._kept.delete(this._kept.keys().next().value);
+    return wav;
   }
 
   /** Ends the sentence that is playing. */
@@ -257,6 +264,7 @@ function connectStreamDeck() {
   const engine = new KantiStreamDeckEngine();
   if (process.platform === "win32") engine._player();
   let send = () => {};
+  const soon = {};
   connectWsLoopback(
     port,
     (s) => {
@@ -265,6 +273,14 @@ function connectStreamDeck() {
     },
     (data) => {
       const msg = JSON.parse(data);
+      if (msg.action === "com.kantiai.kanti-tts.speak-phrase" && (msg.event === "willAppear" || msg.event === "didReceiveSettings")) {
+        // Make the sound before the key is pressed. Wait for the end of the typing.
+        clearTimeout(soon[msg.context]);
+        soon[msg.context] = setTimeout(() => {
+          const { phrase = FIRST_PHRASE } = (msg.payload && msg.payload.settings) || {};
+          if (phrase.trim()) engine.sayWav(phrase);
+        }, 400);
+      }
       if (msg.event !== "keyDown") return;
       if (msg.action === "com.kantiai.kanti-tts.stop") engine.stop();
       if (msg.action !== "com.kantiai.kanti-tts.speak-phrase") return;

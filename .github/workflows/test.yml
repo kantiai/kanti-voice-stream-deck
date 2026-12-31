@@ -23,7 +23,7 @@ jobs:
         run: |
           node test/proof.js
           choco install ffmpeg -y --no-progress | tail -1
-          ffmpeg -loglevel error -y -f dshow -i "audio=CABLE Output (VB-Audio Virtual Cable)" -t 26 -ac 1 -ar 24000 -f s16le a.raw & sleep 3
+          ffmpeg -loglevel error -y -f dshow -i "audio=CABLE Output (VB-Audio Virtual Cable)" -t 30 -ac 1 -ar 24000 -f s16le a.raw & sleep 3
           node test/press.js; wait; python test/heard.py a.raw 4
       - name: The real Stream Deck app starts it
         shell: pwsh

@@ -25,9 +25,12 @@ server.on("upgrade", async (req, sock) => {
   const press = (action, settings) => send({ event: "keyDown", action: "com.kantiai.kanti-tts." + action, context: "key1", device: "d", payload: { settings, coordinates: { column: 0, row: 0 }, isInMultiAction: false } });
   await wait(4000);
   assert.deepEqual(got.shift(), { event: "registerPlugin", uuid: "ABC" });
+  const long = "This is a long sentence that nobody will hear to its end, because the stop key is pressed very soon after it begins.";
+  for (const [context, settings] of [["key1", {}], ["key2", { phrase: long }]]) send({ event: "willAppear", action: "com.kantiai.kanti-tts.speak-phrase", context, payload: { settings } });
+  await wait(4000);
   press("speak-phrase", {}); await wait(4000);
   press("speak-phrase", { phrase: 'The caf\u00e9 says "hello", it\u2019s open.' }); await wait(4500);
-  press("speak-phrase", { phrase: "This is a long sentence that nobody will hear to its end, because the stop key is pressed very soon after it begins." }); await wait(1500);
+  press("speak-phrase", { phrase: long }); await wait(1500);
   press("stop", {}); await wait(3000);
   assert.deepEqual(got, []);
   press("speak-phrase", { phrase: "  " }); await wait(500);
