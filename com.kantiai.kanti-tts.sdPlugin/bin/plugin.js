@@ -179,25 +179,25 @@ function connectWsLoopback(port, onOpen, onMessage, onEnd) {
   sock.on("error", () => {});
   let upgraded = false;
   let buf = Buffer.alloc(0);
+  let parts = [];
 
-  function sendText(str) {
-    const payload = Buffer.from(str, "utf8");
+  function sendFrame(opcode, payload) {
     const mask = crypto.randomBytes(4);
     let header;
     if (payload.length < 126) {
       header = Buffer.alloc(6);
-      header[0] = 0x81;
+      header[0] = 0x80 | opcode;
       header[1] = 0x80 | payload.length;
       mask.copy(header, 2);
     } else if (payload.length < 65536) {
       header = Buffer.alloc(8);
-      header[0] = 0x81;
+      header[0] = 0x80 | opcode;
       header[1] = 0x80 | 126;
       header.writeUInt16BE(payload.length, 2);
       mask.copy(header, 4);
     } else {
       header = Buffer.alloc(14);
-      header[0] = 0x81;
+      header[0] = 0x80 | opcode;
       header[1] = 0x80 | 127;
       header.writeBigUInt64BE(BigInt(payload.length), 2);
       mask.copy(header, 10);
@@ -220,10 +220,11 @@ function connectWsLoopback(port, onOpen, onMessage, onEnd) {
       if (idx < 0) return;
       upgraded = true;
       buf = buf.subarray(idx + 4);
-      onOpen(sendText);
+      onOpen((str) => sendFrame(0x1, Buffer.from(str, "utf8")));
     }
     while (buf.length >= 2) {
       const opcode = buf[0] & 0x0f;
+      const last = (buf[0] & 0x80) !== 0;
       const masked = (buf[1] & 0x80) !== 0;
       let len = buf[1] & 0x7f;
       let off = 2;
@@ -246,7 +247,10 @@ function connectWsLoopback(port, onOpen, onMessage, onEnd) {
         payload = unmasked;
       }
       buf = buf.subarray(off + len);
-      if (opcode === 0x1) onMessage(payload.toString("utf8"));
+      if (opcode <= 0x1) {
+        parts.push(payload);
+        if (last) { const whole = Buffer.concat(parts); parts = []; onMessage(whole.toString("utf8")); }
+      } else if (opcode === 0x9) sendFrame(0xa, payload); // The app restarts a plugin that does not answer its pings.
       else if (opcode === 0x8) sock.end();
     }
   });

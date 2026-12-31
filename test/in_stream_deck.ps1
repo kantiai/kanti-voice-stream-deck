@@ -10,3 +10,7 @@ Copy-Item -Recurse com.kantiai.kanti-tts.sdPlugin $to
 Start-Process $exe; Start-Sleep 45; Shot 'app'
 Get-CimInstance Win32_Process | Where-Object CommandLine -match 'kanti' | Select-Object Name, CommandLine | Format-List
 Get-ChildItem "$env:APPDATA\Elgato\StreamDeck\logs" -Recurse -Filter *.log | ForEach-Object { Copy-Item $_ out; Select-String -Path $_ -Pattern 'kanti|error' | Select-Object -Last 15 }
+$bad = Select-String -Path out\*.log -Pattern 'kanti-tts\] Plugin disconnected'
+if ($bad) { throw "the app lost the plugin $($bad.Count) times" }
+if (-not (Select-String -Path out\*.log -Pattern 'kanti-tts\] Plugin connected')) { throw 'the app did not hear the plugin' }
+'The real Stream Deck app: PASS'
