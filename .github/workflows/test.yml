@@ -1,0 +1,51 @@
+name: Test
+on:
+  push: { paths-ignore: ["*.md", "*.png"] }
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: windows-2025
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: LABSN/sound-ci-helpers@v1
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - name: Elgato's own check, then the file for the Marketplace
+        shell: bash
+        run: |
+          npx -y @elgato/cli@latest validate com.kantiai.kanti-tts.sdPlugin
+          mkdir -p dist out; npx -y @elgato/cli@latest pack com.kantiai.kanti-tts.sdPlugin --output dist
+      - uses: actions/upload-artifact@v4
+        with: { name: plugin, path: dist }
+      - name: Press the keys, record the sound card
+        shell: bash
+        run: |
+          node test/proof.js
+          choco install ffmpeg -y --no-progress | tail -1
+          ffmpeg -loglevel error -y -f dshow -i "audio=CABLE Output (VB-Audio Virtual Cable)" -t 26 -ac 1 -ar 24000 -f s16le a.raw & sleep 3
+          node test/press.js; wait; python test/heard.py a.raw 4
+      - name: The real Stream Deck app starts it
+        shell: pwsh
+        run: .\test\in_stream_deck.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: stream-deck, path: out }
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          printf '#!/bin/sh\nexec sleep 2\n' > /tmp/play; chmod +x /tmp/play
+          node test/proof.js; KANTI_AUDIO_PLAYER=/tmp/play node test/press.js
+  release: # The file that the tests above have just used.
+    if: github.ref_type == 'tag'
+    needs: [test, mac]
+    runs-on: ubuntu-24.04
+    permissions: { contents: write }
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: plugin, path: files }
+      - run: gh release create $GITHUB_REF_NAME files/* --repo $GITHUB_REPOSITORY --title "Kanti Voice for Stream Deck 1.0.2" --notes "Download the file and open it. The Stream Deck app installs it."
+        env: { GH_TOKEN: "${{ github.token }}" }

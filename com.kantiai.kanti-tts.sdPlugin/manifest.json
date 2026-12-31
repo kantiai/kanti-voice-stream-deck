@@ -1,0 +1,58 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.kantiai.kanti-tts",
+  "Name": "Kanti Voice",
+  "Version": "1.0.2.0",
+  "Author": "Kanti AI",
+  "Description": "Press a key, and your computer says your sentence. A small English voice that works offline, without an account.",
+  "Category": "Kanti Voice",
+  "CategoryIcon": "imgs/category",
+  "Icon": "imgs/plugin",
+  "URL": "https://kantiai.com/?utm_source=streamdeck&utm_medium=listing",
+  "CodePath": "bin/plugin.js",
+  "SDKVersion": 2,
+  "Nodejs": {
+    "Version": "20",
+    "Debug": "disabled"
+  },
+  "OS": [
+    {
+      "Platform": "mac",
+      "MinimumVersion": "12"
+    },
+    {
+      "Platform": "windows",
+      "MinimumVersion": "10"
+    }
+  ],
+  "Software": {
+    "MinimumVersion": "6.5"
+  },
+  "Actions": [
+    {
+      "UUID": "com.kantiai.kanti-tts.speak-phrase",
+      "Name": "Say a Sentence",
+      "Tooltip": "Says your sentence out loud",
+      "Icon": "imgs/say",
+      "PropertyInspectorPath": "ui/speak-phrase.html",
+      "States": [
+        {
+          "Image": "imgs/say-key",
+          "TitleAlignment": "bottom"
+        }
+      ]
+    },
+    {
+      "UUID": "com.kantiai.kanti-tts.stop",
+      "Name": "Stop Speaking",
+      "Tooltip": "Quiet at once",
+      "Icon": "imgs/stop",
+      "States": [
+        {
+          "Image": "imgs/stop-key",
+          "TitleAlignment": "bottom"
+        }
+      ]
+    }
+  ]
+}
